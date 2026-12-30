@@ -154,7 +154,16 @@ module tb_circuit_top_g;
         // Based on controller-g.v, it goes through S_CYCLE_1 to S_CYCLE_4 then S_DONE
         #100;
         
-        $stop;
+        $fatal(1, "Timed out waiting for done");
     end
 
+
+    always @(posedge clk) begin
+        if (done) begin
+            if (result !== 32'd75)
+                $fatal(1, "Unexpected result %0d", result);
+            $display("PASS result=%0d", result);
+            $finish;
+        end
+    end
 endmodule

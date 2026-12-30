@@ -155,7 +155,16 @@ module tb_circuit_top;
         #100;
         
         // End Simulation
-        $stop;
+        $fatal(1, "Timed out waiting for done");
     end
 
+
+    always @(posedge clk) begin
+        if (done) begin
+            if (result !== 32'd75)
+                $fatal(1, "Unexpected result %0d", result);
+            $display("PASS result=%0d", result);
+            $finish;
+        end
+    end
 endmodule

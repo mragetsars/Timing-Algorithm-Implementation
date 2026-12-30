@@ -177,7 +177,16 @@ module tb_circuit_top_normal;
         // Operation takes 6 cycles + overhead
         #150;
         
-        $stop;
+        $fatal(1, "Timed out waiting for done");
     end
 
+
+    always @(posedge clk) begin
+        if (done) begin
+            if (result !== 32'd21)
+                $fatal(1, "Unexpected result %0d", result);
+            $display("PASS result=%0d", result);
+            $finish;
+        end
+    end
 endmodule
