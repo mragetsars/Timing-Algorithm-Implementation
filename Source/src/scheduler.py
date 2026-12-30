@@ -109,6 +109,8 @@ class MinLatencyScheduler(ListScheduler):
                     resource_counters[op_type] += 1
                     nodes_scheduled_this_cycle.append(node.id)
             
+            if not nodes_scheduled_this_cycle:
+                raise ValueError("No available unit can run the remaining operations")
             scheduled_ids.extend(nodes_scheduled_this_cycle)
             time += 1
 
@@ -118,6 +120,8 @@ class MinResourceScheduler(ListScheduler):
         self.max_time = max_time
         self.consumers = self._build_consumer_map()
         self.latest_time = self.find_latest_times()
+        if any(t < 1 for t in self.latest_time.values()):
+            raise ValueError("MaxTime is shorter than the expression's critical path")
 
     def _build_consumer_map(self):
         consumers = {node.id: [] for node in self.all_nodes}
@@ -182,9 +186,12 @@ class MinResourceScheduler(ListScheduler):
             available_ops[node.op_type].append(node)
             
         for op_type in OP_TYPES:
-            capacity = self.numof_resources.get(op_type, 1)
-            # Take nodes that fit capacity
-            selected[op_type] = available_ops[op_type][:capacity]
+            # Resources are a starting allocation in latency-constrained mode.
+            # Grow the pool when several ready operations reach zero slack.
+            ready = available_ops[op_type]
+            due = sum(self.latest_time[node.id] <= current_time for node in ready)
+            capacity = max(self.numof_resources.get(op_type, 0), due)
+            selected[op_type] = ready[:capacity]
             
         return selected
 
@@ -209,3 +216,6 @@ class MinResourceScheduler(ListScheduler):
             
             scheduled_ids.extend(nodes_scheduled_this_cycle)
             time += 1
+
+        if len(scheduled_ids) != total_ops:
+            raise ValueError("MaxTime elapsed with unscheduled operations")
